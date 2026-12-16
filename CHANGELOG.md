@@ -1,5 +1,9 @@
 # 변경 기록
 
+## v0.4.0 — 2026-12-16
+
+- 용량 줄이기(SLIM): 이미지 · 영상 · 음악
+
 ## v0.3.2 — 2026-11-13
 
 - Fix scrolling, playback and timeline drag in library and video editor
