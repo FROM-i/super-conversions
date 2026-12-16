@@ -38,6 +38,8 @@ export async function runSelfTest(dir: string): Promise<boolean> {
     .jpeg({ quality: 95 })
     .toFile(P('photo.jpg'))
   await sharp(P('photo.jpg')).webp().toFile(P('web.webp'))
+  await sharp(P('photo.jpg')).resize(3200).png().toFile(P('big.png'))
+  await sharp(P('photo.jpg')).resize(320).jpeg({ quality: 40 }).toFile(P('tiny.jpg'))
   await sharp({ create: { width: 600, height: 400, channels: 4, background: { r: 255, g: 90, b: 31, alpha: 0.5 } } }).png().toFile(P('alpha.png'))
   // signature
   const sigPng = await sharp(Buffer.from('<svg width="400" height="160"><rect width="400" height="160" fill="#fff"/><path d="M20 120 C 80 20, 140 160, 200 60 S 320 140, 380 40" stroke="#111" stroke-width="8" fill="none"/></svg>')).png().toBuffer()
@@ -68,6 +70,8 @@ export async function runSelfTest(dir: string): Promise<boolean> {
   const ff = ffmpegPath()
   if (ff) {
     await run(ff, ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', P('clip.mov')])
+    await run(ff, ['-y', '-f', 'lavfi', '-i', 'anoisesrc=d=20:c=pink:a=0.3', '-f', 'lavfi', '-i', 'sine=f=330:d=20', '-filter_complex', '[0][1]amerge=inputs=2', '-ac', '2', '-c:a', 'pcm_s16le', P('song.wav')])
+    await run(ff, ['-y', '-i', P('song.wav'), '-c:a', 'libmp3lame', '-b:a', '320k', P('song.mp3')])
   }
   const soffice = findSoffice()
   if (soffice) {
@@ -105,7 +109,12 @@ export async function runSelfTest(dir: string): Promise<boolean> {
     ['vid.audio', ['clip.mov']],
     ['vid.compress', ['clip.mov'], { targetMB: 1, hwaccel: false }],
     ['vid.trim', ['clip.mov'], { start: '1', end: '3', trimCopy: false, hwaccel: false }],
-    ['vid.webm', ['clip.mov']]
+    ['vid.webm', ['clip.mov']],
+    ['img.compress', ['photo.jpg', 'big.png', 'alpha.png']],
+    ['img.compress', ['tiny.jpg'], { slim: 'light' }],
+    ['aud.compress', ['song.wav', 'song.mp3']],
+    ['aud.compress', ['song.mp3'], { targetMB: 0.2, audioMono: true }],
+    ['vid.compress', ['clip.mov'], { slim: 'strong', hwaccel: false }]
   ]
   const results: Record<string, unknown>[] = []
   let ok = true
@@ -119,7 +128,16 @@ export async function runSelfTest(dir: string): Promise<boolean> {
     }
     const t0 = Date.now()
     const j = await until(await startJob(action, files, opts))
-    const pass = j.files.every((f) => f.status === 'done' && f.outputs.length > 0)
+    let pass = j.files.every((f) => f.status === 'done' && f.outputs.length > 0)
+    // 용량 줄이기: must never grow; tiny.jpg must come back as the untouched original
+    if (/\.compress$/.test(action) && action !== 'pdf.compress')
+      pass &&= j.files.every((f) => {
+        const r = f.report
+        if (!r?.bytesIn || !r.bytesOut) return false
+        if (inputs[0] === 'tiny.jpg') return r.bytesOut === r.bytesIn && !!r.notes?.some((n) => n.includes('원본'))
+        if (opts?.targetMB) return r.bytesOut <= opts.targetMB * 1024 * 1024 * 1.05
+        return r.bytesOut < r.bytesIn
+      })
     if (!pass) ok = false
     results.push({ action, status: pass ? 'PASS' : 'FAIL', ms: Date.now() - t0, files: j.files.map((f) => ({ out: f.outputs.map((o) => o.replace(dir, '.')), msg: f.message, report: f.report })) })
     console.log(`${pass ? 'PASS' : 'FAIL'}  ${action}  ${Date.now() - t0}ms  ${j.files.map((f) => f.message ?? '').join(' | ')}`)

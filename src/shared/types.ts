@@ -13,6 +13,8 @@ export interface ImageOptions {
   keepFormat?: boolean // img.resize: keep source format
   format?: 'jpg' | 'png' | 'webp' | 'avif' | 'tiff' // for img.resize when not keepFormat
   stripMeta: boolean
+  slim?: 'light' | 'normal' | 'strong' // 용량 줄이기 정도 (image / video / audio)
+  pngPalette?: boolean // internal: lossy PNG quantization
   background: string // for flattening transparency → JPG
 }
 
@@ -79,6 +81,8 @@ export interface VideoOptions {
   audioFormat?: 'mp3' | 'm4a' | 'wav'
   audioBitrate?: number // kbps
   targetMB?: number // compress
+  slimFormat?: 'keep' | 'mp3' | 'm4a' // aud.compress output
+  audioMono?: boolean // aud.compress: voice recordings
   start?: string // trim / gif
   end?: string
   fps?: number // gif

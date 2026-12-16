@@ -51,6 +51,27 @@ export default function OptionsPanel({ action, files, settings, engines, onRun, 
   const officeKind = cat === 'slide' ? 'powerpoint' : cat === 'sheet' ? 'excel' : 'word'
   const hasOffice = engines ? engines.office[officeKind] : false
 
+  const slimSeg = (help: Record<'light' | 'normal' | 'strong', string>) => (
+    <Field label="줄이는 정도" help={help[o.slim ?? 'normal']}>
+      <Seg value={o.slim ?? 'normal'} options={[['light', '조금'], ['normal', '보통'], ['strong', '많이']]} onChange={(v) => set({ slim: v })} />
+    </Field>
+  )
+
+  const imageSlimFields = (
+    <>
+      {slimSeg({
+        light: '화질은 거의 그대로, 크기도 그대로 두고 압축만 다시 합니다.',
+        normal: '눈으로는 차이를 알기 어려운 수준. 긴 변이 2560px보다 크면 줄입니다.',
+        strong: '웹·메신저용. 긴 변을 1920px 이하로 줄이고 더 강하게 압축합니다.'
+      })}
+      <Field label="목표 용량" help="지정하면 그 용량 이하가 될 때까지 품질 → 크기 순으로 더 줄입니다.">
+        <Num value={o.targetKB || undefined} onChange={(v) => set({ targetKB: v })} suffix="KB 이하" placeholder="정도만 적용" min={1} />
+      </Field>
+      <Toggle on={o.stripMeta ?? true} onChange={(v) => set({ stripMeta: v })} label="메타데이터 제거 (위치·카메라 정보)" />
+      <div className="note">파일 형식은 그대로 둡니다. GIF는 움직임을 살려 WEBP로, TIFF는 JPG로 저장합니다. 줄인 결과가 원본보다 크면 원본을 그대로 넣습니다.</div>
+    </>
+  )
+
   const imageFields = (
     <>
       {(action === 'img.resize' || action === 'img.sign') && (
@@ -61,7 +82,8 @@ export default function OptionsPanel({ action, files, settings, engines, onRun, 
               ['keep', '원본 유지'],
               ['jpg', 'JPG'],
               ['png', 'PNG'],
-              ['webp', 'WEBP']
+              ['webp', 'WEBP'],
+              ...(action === 'img.resize' ? ([['tiff', 'TIFF']] as [string, string][]) : [])
             ]}
             onChange={(v) => (v === 'keep' ? set({ keepFormat: true }) : set({ keepFormat: false, format: v as ActionOptions['format'] }))}
           />
@@ -327,10 +349,14 @@ export default function OptionsPanel({ action, files, settings, engines, onRun, 
       case 'vid.compress':
         return (
           <>
-            <Field label="목표 용량" help="지정하면 비트레이트를 계산해 맞춥니다. 비우면 화질 기준으로 줄입니다.">
-              <Num value={o.targetMB || undefined} onChange={(v) => set({ targetMB: v })} suffix="MB" placeholder="화질 기준" min={1} />
+            {slimSeg({
+              light: '화질을 거의 유지하면서 줄입니다.',
+              normal: '휴대폰·PC로 보기엔 차이가 거의 없는 수준입니다.',
+              strong: '메신저 전송용. 화질이 조금 떨어지지만 많이 작아집니다.'
+            })}
+            <Field label="목표 용량" help="지정하면 정도 대신 이 용량에 맞춰 비트레이트를 계산합니다.">
+              <Num value={o.targetMB || undefined} onChange={(v) => set({ targetMB: v })} suffix="MB" placeholder="정도만 적용" min={1} />
             </Field>
-            {q}
             <Field label="최대 해상도">
               <Seg value={o.height} options={[[0, '원본'], [1080, '1080p'], [720, '720p'], [480, '480p']]} onChange={(v) => set({ height: v || undefined })} />
             </Field>
@@ -361,6 +387,23 @@ export default function OptionsPanel({ action, files, settings, engines, onRun, 
           </>
         )
     }
+    if (action === 'aud.compress')
+      return (
+        <>
+          {slimSeg({
+            light: '192kbps. 음악도 원본과 구분하기 어렵습니다.',
+            normal: '128kbps. 일반적인 음악 감상용입니다.',
+            strong: '96kbps. 배경음악·녹음 공유용입니다.'
+          })}
+          <Field label="저장 포맷" help="원본 유지: MP3·M4A·OGG는 그대로, WAV·FLAC 등 무손실 파일은 MP3로 저장합니다.">
+            <Seg value={o.slimFormat ?? 'keep'} options={[['keep', '원본 유지'], ['mp3', 'MP3'], ['m4a', 'M4A']]} onChange={(v) => set({ slimFormat: v })} />
+          </Field>
+          <Field label="목표 용량" help="지정하면 정도 대신 이 용량에 맞춰 음질을 계산합니다.">
+            <Num value={o.targetMB || undefined} onChange={(v) => set({ targetMB: v })} suffix="MB" placeholder="정도만 적용" min={1} />
+          </Field>
+          <Toggle on={!!o.audioMono} onChange={(v) => set({ audioMono: v })} label="모노로 저장 (말소리 녹음용)" help="음악에는 권하지 않습니다. 용량이 더 줄어듭니다." />
+        </>
+      )
     if (cat === 'audio' && (action === 'aud.mp3' || action === 'aud.m4a'))
       return (
         <Field label="비트레이트">
@@ -383,6 +426,8 @@ export default function OptionsPanel({ action, files, settings, engines, onRun, 
         <Range value={o.marginMm ?? 0} onChange={(v) => set({ marginMm: v })} min={0} max={30} />
       </Field>
     </>
+  ) : action === 'img.compress' ? (
+    imageSlimFields
   ) : action === 'img.sign' ? (
     <>
       {stampFields}

@@ -8,8 +8,8 @@ import type { ActionOptions, EditDocument, FileResult, Job, QualityReport } from
 import { OutputPlanner, parsePageList } from './output'
 import { getSettings, getSignaturePng, saveSettings } from './settings'
 import { tmpDir } from './tools'
-import { convertImage, imagesToPdf, resolveOutFormat } from './engines/image'
-import { convertVideo } from './engines/video'
+import { convertImage, imagesToPdf, resolveOutFormat, slimImagePlan } from './engines/image'
+import { compressAudio, convertVideo, type SlimAudioFmt } from './engines/video'
 import { officeConvert } from './engines/office'
 import { preflight, postflightPdf, slideCount } from './engines/fonts'
 import { applyEdits, compressPdf, encryptPdf, mergePdfs, signPdf, splitPdf } from './engines/pdf'
@@ -188,6 +188,28 @@ const HANDLERS: Partial<Record<ActionId, Handler>> = {
     const notes = ctx.o.targetKB && after > ctx.o.targetKB * 1024 ? [`목표 ${ctx.o.targetKB}KB에 맞추지 못했습니다.`] : []
     return { outputs: [dst], report: { bytesIn: before, bytesOut: after, notes } }
   },
+  'img.compress': async (src, ctx) => {
+    const plan = slimImagePlan(src, ctx.o)
+    const dst = await ctx.planner.pathFor(src, plan.fmt)
+    const before = (await fs.stat(src)).size
+    let after = await convertImage(src, dst, plan.fmt, plan.o)
+    const notes = plan.note ? [plan.note] : []
+    if (ctx.o.targetKB && after > ctx.o.targetKB * 1024) notes.push(`목표 ${ctx.o.targetKB}KB에 맞추지 못했습니다.`)
+    if (after >= before && extOf(dst) === extOf(src)) after = await keepOriginal(src, dst, notes)
+    return { outputs: [dst], report: { bytesIn: before, bytesOut: after, notes } }
+  },
+  'aud.compress': async (src, ctx) => {
+    const e = extOf(src)
+    const fmt: SlimAudioFmt =
+      ctx.o.slimFormat && ctx.o.slimFormat !== 'keep' ? ctx.o.slimFormat : e === 'm4a' || e === 'aac' ? 'm4a' : e === 'ogg' || e === 'opus' ? 'ogg' : 'mp3'
+    const dst = await ctx.planner.pathFor(src, fmt)
+    const before = (await fs.stat(src)).size
+    const notes = await compressAudio(src, dst, fmt, ctx.o, ctx.progress, ctx.signal)
+    let after = (await fs.stat(dst)).size
+    if (!['mp3', 'm4a', 'aac', 'ogg', 'opus'].includes(e)) notes.push(`${e.toUpperCase()}는 ${fmt.toUpperCase()}로 저장했습니다.`)
+    if (after >= before && !ctx.o.targetMB && extOf(dst) === (e === 'aac' ? 'm4a' : e === 'opus' ? 'ogg' : e)) after = await keepOriginal(src, dst, notes)
+    return { outputs: [dst], report: { bytesIn: before, bytesOut: after, notes } }
+  },
   'img.sign': async (src, ctx) => {
     const sig = await getSignaturePng(ctx.o.signatureId)
     const f = resolveOutFormat(src, ctx.o)
@@ -298,9 +320,21 @@ for (const [id, extFn] of Object.entries(VIDEO_EXT) as [ActionId, (s: string, o:
     const dst = await ctx.planner.pathFor(src, ext, suffix)
     const before = (await fs.stat(src)).size
     const note = await convertVideo(id, src, dst, ctx.o, ctx.progress, ctx.signal)
-    const after = (await fs.stat(dst)).size
-    return { outputs: [dst], report: { bytesIn: before, bytesOut: after, notes: note ? [note] : [] } }
+    let after = (await fs.stat(dst)).size
+    const notes = note ? [note] : []
+    if (id === 'vid.compress' && after >= before && !ctx.o.targetMB) {
+      if (extOf(src) === 'mp4') after = await keepOriginal(src, dst, notes)
+      else notes.push('원본이 이미 잘 압축돼 있어 더 작아지지 않았습니다. 정도를 ‘많이’로 하거나 해상도를 낮춰 보세요.')
+    }
+    return { outputs: [dst], report: { bytesIn: before, bytesOut: after, notes } }
   }
+}
+
+/** 줄인 결과가 원본보다 크면 결과 대신 원본을 그대로 넣습니다 (이름·위치는 결과 그대로). */
+async function keepOriginal(src: string, dst: string, notes: string[]): Promise<number> {
+  await fs.copyFile(src, dst)
+  notes.push('이미 충분히 작아서 원본을 그대로 넣었습니다.')
+  return (await fs.stat(dst)).size
 }
 
 const HEAVY = (id: ActionId) => /^(doc|slide|sheet|hwp|vid|aud)\./.test(id)

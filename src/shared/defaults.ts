@@ -19,6 +19,7 @@ export const DEFAULT_OPTIONS: Record<ActionId, ActionOptions> = {
   'img.webp': { ...IMG, quality: 82 },
   'img.avif': { ...IMG, quality: 60 },
   'img.tiff': IMG,
+  'img.compress': { ...IMG, slim: 'normal', keepFormat: true },
   'img.resize': { ...IMG, resize: 'long', size: 1920, keepFormat: true },
   'img.pdf': { mode: 'merge', pageSize: 'original', marginMm: 0, quality: 90 },
   'img.sign': { ...IMG, ...STAMP, keepFormat: true },
@@ -53,14 +54,15 @@ export const DEFAULT_OPTIONS: Record<ActionId, ActionOptions> = {
   'vid.webm': { ...VID, remux: false },
   'vid.gif': { fps: 15, gifWidth: 720, start: '0', end: '' },
   'vid.audio': { audioFormat: 'mp3', audioBitrate: 192 },
-  'vid.compress': { ...VID, remux: false, vquality: 'medium', targetMB: 0 },
+  'vid.compress': { ...VID, remux: false, vquality: 'medium', slim: 'normal', targetMB: 0 },
   'vid.resize': { ...VID, remux: false, height: 1080 },
   'vid.trim': { ...VID, start: '0', end: '', trimCopy: true },
 
   'aud.mp3': { audioBitrate: 192 },
   'aud.m4a': { audioBitrate: 192 },
   'aud.wav': {},
-  'aud.flac': {}
+  'aud.flac': {},
+  'aud.compress': { slim: 'normal', slimFormat: 'keep', audioMono: false, targetMB: 0 }
 }
 
 export const FONT_ALIASES: Record<string, string> = {

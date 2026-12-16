@@ -33,7 +33,7 @@ export const categoryOf = (p: string): Category | null => EXT_CATEGORY[extOf(p)]
 
 export type ActionId =
   // image
-  | 'img.jpg' | 'img.png' | 'img.webp' | 'img.avif' | 'img.tiff' | 'img.resize' | 'img.pdf' | 'img.sign'
+  | 'img.jpg' | 'img.png' | 'img.webp' | 'img.avif' | 'img.tiff' | 'img.compress' | 'img.resize' | 'img.pdf' | 'img.sign'
   // office docs
   | 'doc.pdf' | 'doc.docx' | 'doc.hwp' | 'doc.jpg'
   | 'slide.pdf' | 'slide.pptx' | 'slide.jpg' | 'slide.png'
@@ -44,7 +44,7 @@ export type ActionId =
   // video
   | 'vid.mp4' | 'vid.mov' | 'vid.webm' | 'vid.gif' | 'vid.audio' | 'vid.compress' | 'vid.resize' | 'vid.trim'
   // audio
-  | 'aud.mp3' | 'aud.m4a' | 'aud.wav' | 'aud.flac'
+  | 'aud.mp3' | 'aud.m4a' | 'aud.wav' | 'aud.flac' | 'aud.compress'
 
 export interface ActionDef {
   id: ActionId
@@ -61,10 +61,12 @@ export const ACTIONS: ActionDef[] = [
   { id: 'img.png', category: 'image', label: 'PNG', hint: '무손실·투명', outExt: 'png' },
   { id: 'img.webp', category: 'image', label: 'WEBP', hint: '웹 최적화', outExt: 'webp' },
   { id: 'img.avif', category: 'image', label: 'AVIF', hint: '초고압축', outExt: 'avif' },
-  { id: 'img.tiff', category: 'image', label: 'TIFF', hint: '인쇄용', outExt: 'tiff' },
-  { id: 'img.resize', category: 'image', label: 'SIZE', hint: '크기·용량 조정' },
+  { id: 'img.compress', category: 'image', label: 'SLIM', hint: '용량 줄이기' },
+  { id: 'img.resize', category: 'image', label: 'SIZE', hint: '크기 조정 · TIFF' },
   { id: 'img.pdf', category: 'image', label: 'PDF', hint: '이미지 → PDF', outExt: 'pdf' },
   { id: 'img.sign', category: 'image', label: 'SIGN', hint: '서명·직인 찍기' },
+  // grid shows the first 8 per category — TIFF stays available through SIZE › 저장 포맷
+  { id: 'img.tiff', category: 'image', label: 'TIFF', hint: '인쇄용', outExt: 'tiff' },
 
   { id: 'doc.pdf', category: 'doc', label: 'PDF', hint: '서식 보존', outExt: 'pdf' },
   { id: 'doc.docx', category: 'doc', label: 'DOCX', hint: 'Word 최신', outExt: 'docx' },
@@ -106,7 +108,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'aud.mp3', category: 'audio', label: 'MP3', hint: '범용', outExt: 'mp3' },
   { id: 'aud.m4a', category: 'audio', label: 'M4A', hint: 'AAC', outExt: 'm4a' },
   { id: 'aud.wav', category: 'audio', label: 'WAV', hint: '무압축', outExt: 'wav' },
-  { id: 'aud.flac', category: 'audio', label: 'FLAC', hint: '무손실', outExt: 'flac' }
+  { id: 'aud.flac', category: 'audio', label: 'FLAC', hint: '무손실', outExt: 'flac' },
+  { id: 'aud.compress', category: 'audio', label: 'SLIM', hint: '용량 줄이기' }
 ]
 
 export const ACTION_BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a])) as Record<ActionId, ActionDef>

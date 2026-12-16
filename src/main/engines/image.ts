@@ -122,7 +122,7 @@ function encode(img: Sharp, fmt: OutFmt, o: ActionOptions, quality: number): Sha
     case 'jpg':
       return img.flatten({ background: hexToRgb(o.background ?? '#ffffff') }).jpeg({ quality, mozjpeg: true, chromaSubsampling: quality >= 90 ? '4:4:4' : '4:2:0' })
     case 'png':
-      return quality < 100 && o.targetKB ? img.png({ palette: true, quality, compressionLevel: 9, effort: 8 }) : img.png({ compressionLevel: 9, adaptiveFiltering: true })
+      return o.pngPalette || (quality < 100 && o.targetKB) ? img.png({ palette: true, quality, compressionLevel: 9, effort: 8 }) : img.png({ compressionLevel: 9, adaptiveFiltering: true })
     case 'webp':
       return img.webp({ quality, effort: 5, smartSubsample: true })
     case 'avif':
@@ -137,6 +137,35 @@ const normFmt = (ext: string): OutFmt => {
   if (ext === 'png' || ext === 'webp' || ext === 'avif') return ext
   if (ext === 'tif' || ext === 'tiff') return 'tiff'
   return 'jpg' // heic, psd, bmp, gif, svg → jpg by default when "keep format" is impossible
+}
+
+/** 용량 줄이기: 정도별 품질·최대 크기. 목표 용량이 있으면 convertImage가 그 아래로 맞춥니다. */
+export const SLIM_IMAGE = {
+  light: { q: 85, avif: 60, long: 0, palette: false },
+  normal: { q: 75, avif: 50, long: 2560, palette: true },
+  strong: { q: 62, avif: 42, long: 1920, palette: true }
+} as const
+
+export function slimImagePlan(src: string, o: ActionOptions): { fmt: OutFmt; o: ActionOptions; note?: string } {
+  const lv = SLIM_IMAGE[o.slim ?? 'normal']
+  const e = extOf(src)
+  let fmt: OutFmt
+  let note: string | undefined
+  if (e === 'gif') fmt = 'webp' // keeps animation, far smaller
+  else if (e === 'tif' || e === 'tiff') {
+    fmt = 'jpg'
+    note = 'TIFF는 압축 효과가 거의 없어 JPG로 저장했습니다.'
+  } else fmt = resolveOutFormat(src, { keepFormat: true })
+  if (e === 'gif') note = 'GIF는 움직임을 유지한 채 WEBP로 저장했습니다.'
+  const out: ActionOptions = {
+    ...o,
+    quality: fmt === 'avif' ? lv.avif : lv.q,
+    resize: lv.long ? 'long' : 'none',
+    size: lv.long || undefined,
+    pngPalette: fmt === 'png' && lv.palette,
+    stripMeta: o.stripMeta ?? true
+  }
+  return { fmt, o: out, note }
 }
 
 export function resolveOutFormat(src: string, o: ActionOptions, forced?: OutFmt): OutFmt {
